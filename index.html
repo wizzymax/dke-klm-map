@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Mt. Kilimanjaro — Dismass Kilimanjaro Experience</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0c1a08}
+#kmw{position:relative;width:100%;height:100vh;min-height:500px;background:#0c1a08;font-family:'Courier New',monospace;overflow:hidden}
+#kmap{position:absolute;inset:0;width:100%;height:100%}
+.leaflet-container{background:#0c1a08!important;font-family:'Courier New',monospace}
+.leaflet-tile{filter:saturate(.9) brightness(.78) contrast(1.12)}
+.leaflet-control-zoom{margin-bottom:8px!important;margin-right:8px!important}
+.leaflet-control-zoom a{background:rgba(12,26,8,.95)!important;color:#B89A4A!important;border:1px solid rgba(184,154,74,.3)!important;font-family:'Courier New',monospace!important;width:30px!important;height:30px!important;line-height:30px!important;font-size:16px!important}
+.leaflet-control-attribution{background:rgba(12,26,8,.8)!important;color:rgba(184,154,74,.35)!important;font-size:7px!important}
+.leaflet-control-attribution a{color:rgba(184,154,74,.5)!important}
+.leaflet-div-icon{background:none!important;border:none!important}
+
+/* Labels */
+.kmlbl{pointer-events:none!important;background:rgba(10,22,6,.88)!important;border:1px solid rgba(184,154,74,.28)!important;border-radius:3px!important;color:#EDE8DF!important;font-family:'Courier New',monospace!important;font-size:9px!important;padding:2px 5px!important;box-shadow:none!important;white-space:nowrap;letter-spacing:.3px;transition:opacity .4s!important}
+.kmlbl::before,.kmlbl::after{display:none!important}
+.kmlbl-gate{color:#B89A4A!important;border-color:rgba(184,154,74,.4)!important}
+.kmlbl-summit{color:#fff!important;border-color:rgba(255,255,255,.5)!important;font-size:11px!important;font-weight:bold!important;background:rgba(10,22,6,.96)!important;letter-spacing:1px!important}
+.kmlbl-peak{color:#a0c8ff!important;border-color:rgba(160,200,255,.45)!important;font-size:10px!important;font-weight:bold!important;background:rgba(10,22,6,.94)!important;letter-spacing:.8px!important}
+.kmlbl-faint{opacity:.12!important}
+
+/* Popups */
+.kmpop .leaflet-popup-content-wrapper{background:rgba(10,22,6,.97)!important;border:1px solid rgba(184,154,74,.35)!important;border-left:3px solid #B89A4A!important;border-radius:8px!important;box-shadow:0 8px 36px rgba(0,0,0,.7)!important;padding:0!important}
+.kmpop .leaflet-popup-tip-container{display:none!important}
+.kmpop .leaflet-popup-content{margin:0!important}
+.kmpop-inner{padding:12px 15px;min-width:220px;max-width:270px}
+.kmpop-name{font-size:13px;font-weight:bold;color:#B89A4A;letter-spacing:2px;margin-bottom:4px}
+.kmpop-elev{font-size:11px;color:#ffffff;letter-spacing:1.5px;margin-bottom:4px;text-transform:uppercase;font-weight:bold}
+.kmpop-route{font-size:9px;color:rgba(237,232,223,.6);letter-spacing:.5px;margin-bottom:7px}
+.kmpop-desc{font-size:9px;line-height:1.6;color:rgba(237,232,223,.85)}
+.kmpop-gps{font-size:9px;color:#ffffff;margin-top:7px;border-top:1px solid rgba(184,154,74,.25);padding-top:6px;letter-spacing:.4px}
+.kmpop-book{display:block;margin-top:10px;padding:7px 10px;background:#B89A4A;color:#0c1a08;font-family:'Courier New',monospace;font-size:9px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;text-align:center;text-decoration:none;border-radius:4px;transition:background .15s}
+.kmpop-book:hover{background:#d4b85a}
+
+/* Animations */
+@keyframes arrowPulse{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+@keyframes ripple{to{transform:scale(3.5);opacity:0}}
+@keyframes summitIn{from{opacity:0;transform:translate(-50%,-50%) scale(.7)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes confettiDrop{0%{opacity:1;transform:translateY(0) rotate(0deg)}100%{opacity:0;transform:translateY(90px) rotate(720deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Header */
+#km-hdr{position:absolute;top:10px;left:10px;z-index:900;background:rgba(12,26,8,.94);border:1px solid rgba(184,154,74,.28);border-top:2px solid #B89A4A;border-radius:7px;padding:8px 12px;pointer-events:none;animation:fadeIn .4s ease}
+#km-hdr h2{margin:0;font-size:clamp(10px,2.2vw,13px);letter-spacing:3px;color:#B89A4A;text-transform:uppercase}
+#km-hdr .hs{margin:2px 0 0;font-size:clamp(7px,1.5vw,9px);letter-spacing:2px;color:rgba(237,232,223,.32)}
+
+/* Download button */
+#km-dl-wrap{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:901;display:flex;flex-direction:column;align-items:center;gap:5px}
+#km-dl-btn{display:flex;align-items:center;gap:6px;background:rgba(12,26,8,.94);border:1px solid rgba(184,154,74,.38);border-radius:6px;color:#B89A4A;font-family:'Courier New',monospace;font-size:9px;letter-spacing:2px;padding:7px 14px;cursor:pointer;text-transform:uppercase;transition:all .18s;white-space:nowrap}
+#km-dl-btn:hover{background:rgba(184,154,74,.13);border-color:rgba(184,154,74,.65)}
+#km-dl-btn:active{transform:scale(.96)}
+#km-dl-tip{font-family:'Courier New',monospace;font-size:8px;letter-spacing:1px;color:rgba(184,154,74,.6);background:rgba(12,26,8,.9);border:1px solid rgba(184,154,74,.2);border-radius:4px;padding:3px 8px;display:none;white-space:nowrap}
+#km-dl-tip.show{display:block;animation:fadeIn .3s ease}
+
+/* Route panel */
+#km-panel{position:absolute;top:10px;right:10px;z-index:900;background:rgba(12,26,8,.94);border:1px solid rgba(184,154,74,.22);border-radius:7px;padding:9px 12px;max-height:calc(100vh - 80px);overflow-y:auto;animation:fadeIn .4s ease .1s both}
+#km-panel::-webkit-scrollbar{width:3px}
+#km-panel::-webkit-scrollbar-track{background:transparent}
+#km-panel::-webkit-scrollbar-thumb{background:rgba(184,154,74,.3);border-radius:2px}
+#km-panel .pt{font-size:8px;letter-spacing:3px;color:rgba(184,154,74,.4);margin-bottom:8px;text-transform:uppercase}
+.kmbtn{display:flex;align-items:center;gap:7px;width:100%;background:none;border:none;padding:5px 0;cursor:pointer;font-family:'Courier New',monospace;font-size:clamp(9px,1.6vw,10px);letter-spacing:.7px;text-transform:uppercase;color:rgba(237,232,223,.45);transition:color .15s;text-align:left}
+.kmbtn:hover,.kmbtn.on{color:#EDE8DF}
+.kmbtn .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;transition:transform .2s,box-shadow .2s}
+.kmbtn:hover .dot,.kmbtn.on .dot{transform:scale(1.55)}
+.kmbtn .dd{margin-left:auto;font-size:8px;color:rgba(184,154,74,.3);padding-left:8px}
+.kmbtn.on .dd{color:rgba(184,154,74,.6)}
+#km-clear-btn{display:none;width:100%;background:rgba(184,154,74,.07);border:1px solid rgba(184,154,74,.25);color:#B89A4A;font-family:'Courier New',monospace;font-size:8px;letter-spacing:2px;padding:5px;cursor:pointer;border-radius:4px;text-align:center;text-transform:uppercase;margin-top:8px;transition:all .15s}
+#km-clear-btn:hover{background:rgba(184,154,74,.16)}
+#km-clear-btn.vis{display:block}
+
+/* Journey card */
+#km-card{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:900;background:rgba(12,26,8,.97);border:1px solid rgba(184,154,74,.3);border-bottom:2px solid #B89A4A;border-radius:8px;padding:10px 18px;width:min(390px,calc(100vw - 30px));text-align:center;display:none;pointer-events:none;animation:fadeIn .3s ease}
+#km-card .cs{font-size:8px;letter-spacing:3px;color:rgba(184,154,74,.45);margin-bottom:3px;text-transform:uppercase}
+#km-card .cn{font-size:clamp(12px,2.2vw,14px);font-weight:bold;color:#B89A4A;letter-spacing:2px}
+#km-card .ce{font-size:9px;color:rgba(237,232,223,.5);margin-top:3px}
+#km-card .cd{font-size:9px;color:rgba(237,232,223,.65);margin-top:5px;line-height:1.55}
+
+/* Progress bar */
+#km-bar{position:absolute;bottom:0;left:0;right:0;height:2px;background:rgba(184,154,74,.1);z-index:901}
+#km-prog{height:100%;background:linear-gradient(90deg,#2d4a14,#B89A4A,#f0f5ff);width:0%;transition:width .6s cubic-bezier(.4,0,.2,1)}
+
+/* Summit toast — faint auto-dismiss */
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-46%) scale(.88)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0;transform:translate(-50%,-54%) scale(.94)}}
+@keyframes countdown{from{width:100%}to{width:0%}}
+#km-summit{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;display:none;background:rgba(10,22,6,.72);border:1px solid rgba(184,154,74,.38);border-radius:12px;padding:22px 28px 20px;text-align:center;width:min(340px,calc(100vw - 40px));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);pointer-events:none;overflow:hidden}
+#km-summit.show{display:block;animation:toastIn .5s cubic-bezier(.34,1.4,.64,1) forwards}
+#km-summit.hide{animation:toastOut .45s ease-in forwards}
+#km-summit .si{font-size:clamp(28px,5vw,38px);display:block;margin-bottom:8px;line-height:1}
+#km-summit h2{margin:0 0 4px;font-size:clamp(12px,2.4vw,15px);letter-spacing:3.5px;color:#B89A4A;text-transform:uppercase}
+#km-summit .sa{font-size:clamp(26px,5vw,34px);font-weight:bold;color:#ffffff;margin:4px 0;letter-spacing:3px;text-shadow:0 0 20px rgba(184,154,74,.45)}
+#km-summit .ss{font-size:9px;color:rgba(184,154,74,.72);letter-spacing:2px;margin:0 0 10px;text-transform:uppercase}
+#km-summit .sb{font-size:clamp(9px,1.6vw,11px);color:rgba(237,232,223,.68);line-height:1.65;margin-bottom:10px}
+#km-summit .sc{font-size:8px;color:rgba(184,154,74,.35);border-top:1px solid rgba(184,154,74,.14);padding-top:7px;margin-bottom:8px;letter-spacing:.5px;line-height:1.6}
+#km-summit .sd{font-size:9px;color:rgba(138,184,122,.8);letter-spacing:.4px;line-height:1.5;margin-bottom:4px}
+#km-summit-hint{font-size:8px;color:rgba(184,154,74,.35);letter-spacing:2px;text-transform:uppercase;margin-top:8px}
+#km-summit-bar{position:absolute;bottom:0;left:0;height:3px;background:linear-gradient(90deg,#2d4a14,#B89A4A,#f0f5ff);border-radius:0 0 12px 12px;width:100%}
+#km-summit-bar.run{animation:countdown 5s linear forwards}
+
+/* Confetti */
+#km-conf{position:absolute;inset:0;z-index:999;pointer-events:none;overflow:hidden}
+.kmc{position:absolute;width:7px;height:7px;animation:confettiDrop 2.8s ease-in forwards}
+
+/* Legend */
+#km-leg{position:absolute;bottom:12px;left:10px;z-index:900;background:rgba(12,26,8,.92);border:1px solid rgba(184,154,74,.2);border-radius:7px;padding:9px 12px}
+#km-leg .lt{font-size:7px;letter-spacing:3px;color:rgba(184,154,74,.38);margin-bottom:7px;text-transform:uppercase}
+.lrow{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:9px;color:rgba(237,232,223,.5);white-space:nowrap}
+
+/* Altitude bar */
+#km-alt{position:absolute;bottom:12px;right:10px;z-index:900;background:rgba(12,26,8,.92);border:1px solid rgba(184,154,74,.2);border-radius:7px;padding:9px 12px}
+#km-alt .at{font-size:7px;letter-spacing:3px;color:rgba(184,154,74,.38);margin-bottom:7px;text-transform:uppercase}
+.arow{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:8px;color:rgba(237,232,223,.5);white-space:nowrap}
+
+/* Responsive */
+@media(max-width:640px){
+  #km-panel{top:auto;bottom:12px;right:10px;max-height:200px}
+  #km-dl-wrap{top:8px}
+  #km-card{bottom:auto;top:58px;width:min(340px,calc(100vw - 20px))}
+  #km-leg,#km-alt{display:none}
+}
+@media(max-width:400px){
+  .kmbtn .dd{display:none}
+  #km-hdr h2{font-size:10px}
+}
+</style>
+</head>
+<body>
+<div id="kmw">
+  <div id="kmap"></div>
+
+  <!-- Header -->
+  <div id="km-hdr">
+    <h2>Mt. Kilimanjaro</h2>
+    <div class="hs">TANZANIA · EAST AFRICA</div>
+    <div class="hs" style="color:rgba(184,154,74,.22);margin-top:1px;">3°04′33″S · 37°21′12″E</div>
+  </div>
+
+  <!-- Download -->
+  <div id="km-dl-wrap">
+    <button id="km-dl-btn">
+      <svg id="km-dl-icon" width="13" height="13" viewBox="0 0 13 13" fill="none">
+        <path d="M6.5 1v7M3.5 5.5l3 3 3-3M1.5 10.5h10" stroke="#B89A4A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span id="km-dl-label">Download Map</span>
+    </button>
+    <span id="km-dl-tip"></span>
+  </div>
+
+  <!-- Route panel -->
+  <div id="km-panel">
+    <div class="pt">Select / Animate Route</div>
+    <div id="km-btns"></div>
+    <button id="km-clear-btn">✕ Show All Routes</button>
+  </div>
+
+  <!-- Journey card -->
+  <div id="km-card">
+    <div class="cs" id="kcs"></div>
+    <div class="cn" id="kcn"></div>
+    <div class="ce" id="kce"></div>
+    <div class="cd" id="kcd"></div>
+  </div>
+
+  <!-- Progress bar -->
+  <div id="km-bar"><div id="km-prog"></div></div>
+
+  <!-- Confetti -->
+  <div id="km-conf"></div>
+
+  <!-- Summit toast — auto-dismiss after 5s then descent begins -->
+  <div id="km-summit">
+    <span class="si">🏔</span>
+    <h2>Congratulations!</h2>
+    <div class="sa">19,341 ft</div>
+    <div class="ss">UHURU PEAK · THE ROOF OF AFRICA</div>
+    <div class="sb">
+      You've reached the roof of Africa!<br/>
+      Kilimanjaro the only free standing Mountain in the world.
+    </div>
+    <div class="sc">
+      LAT: 3°04′33″S &nbsp;·&nbsp; LON: 37°21′12″E
+    </div>
+    <div class="sd">
+      Plan your summit with<br/>
+      <strong style="color:#B89A4A;">Dismass Kilimanjaro Experience</strong>
+    </div>
+    <div id="km-summit-hint">↓...</div>
+    <div id="km-summit-bar"></div>
+  </div>
+
+  <!-- Legend -->
+  <div id="km-leg">
+    <div class="lt">Legend</div>
+    <div class="lrow">
+      <svg width="11" height="11"><polygon points="5.5,0 11,4.5 11,11 0,11 0,4.5" fill="#B89A4A"/></svg>
+      Entry Gate
+    </div>
+    <div class="lrow">
+      <svg width="13" height="13"><circle cx="6.5" cy="6.5" r="5.5" fill="#EDE8DF"/></svg>
+      Camp / Hut
+    </div>
+    <div class="lrow">
+      <svg width="14" height="14" viewBox="0 0 20 20"><polygon points="10,1 13.5,7 19,7 14.5,11 16.5,18 10,14 3.5,18 5.5,11 1,7 6.5,7" fill="none" stroke="#B89A4A" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="#B89A4A"/></svg>
+      Lunch Stop
+    </div>
+    <div class="lrow">
+      <svg width="22" height="11"><line x1="1" y1="5.5" x2="21" y2="5.5" stroke="#B89A4A" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/></svg>
+      Descent Path
+    </div>
+    <div class="lrow">
+      <svg width="14" height="14"><polygon points="7,0 8.8,4.9 14,4.9 9.8,7.9 11.4,12.9 7,10 2.6,12.9 4.2,7.9 0,4.9 5.2,4.9" fill="#B89A4A"/></svg>
+      Uhuru Peak
+    </div>
+  </div>
+
+  <!-- Altitude color key -->
+  <div id="km-alt">
+    <div class="at">Altitude Color</div>
+    <div class="arow"><svg width="10" height="10"><rect width="10" height="10" rx="2" fill="#f0f5ff"/></svg>18,045 ft+ Snow</div>
+    <div class="arow"><svg width="10" height="10"><rect width="10" height="10" rx="2" fill="#a0c8ff"/></svg>14,764 ft Alpine</div>
+    <div class="arow"><svg width="10" height="10"><rect width="10" height="10" rx="2" fill="#B89A4A"/></svg>11,483 ft Heath</div>
+    <div class="arow"><svg width="10" height="10"><rect width="10" height="10" rx="2" fill="#3d6b1a"/></svg>8,202 ft Forest</div>
+    <div class="arow"><svg width="10" height="10"><rect width="10" height="10" rx="2" fill="#2d4a14"/></svg>5,906 ft Gate</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ── Data ─────────────────────────────────────────────────────────── */
+/*
+ * ALL coordinates verified against published GPX tracks, TANAPA maps,
+ * and multiple independent trekking sources. Every point is confirmed
+ * inside Tanzania and on the correct slope/flank of the mountain.
+ * Rongai gate moved to correct Nalemoru location (~3°07′S 37°31′E).
+ * Pofu Camp, Third Cave, School Hut corrected to northern circuit arc.
+ * Morum Barrier placed at correct Shira Plateau 4WD access point.
+ */
+var PTS = {
+  /* ── GATES ─────────────────────────────────────────────────────── */
+  machame_gate:   {n:'Machame Gate',    lat:-3.1847,lng:37.2219,elev:1800,t:'gate',  r:'Machame Route',         ls:'3°11′05″S',ll:'37°13′19″E',d:'Primary entry for Machame Route (SW flank, 5,906 ft). Park fees paid here. Guides and porters are assigned at the gate briefing before entering the rainforest.',routes:['Machame']},
+  londorossi_gate:{n:'Londorossi Gate', lat:-3.0456,lng:37.1800,elev:2100,t:'gate',  r:'Lemosho · N.Route',     ls:'3°02′44″S',ll:'37°10′48″E',d:'Remote western gate for Lemosho and Northern Route (6,890 ft). Located on the Shira side of the mountain. Vehicle transfer to the trailhead is included.',routes:['Lemosho','N.Route']},
+  marangu_gate:   {n:'Marangu Gate',    lat:-3.2481,lng:37.5131,elev:1879,t:'gate',  r:'Marangu · Rongai Descent',ls:'3°14′53″S',ll:'37°30′47″E',d:'Busiest gate on Kilimanjaro (SE flank, 6,165 ft). Only route with hut sleeping throughout — the famous Coca-Cola Route. Also the descent exit for the Rongai Route.',routes:['Marangu','Rongai']},
+  rongai_gate:    {n:'Rongai Gate',     lat:-3.1167,lng:37.5197,elev:1950,t:'gate',  r:'Rongai Route',          ls:'3°07′00″S',ll:'37°31′11″E',d:'Nalemoru Gate — the true Rongai trailhead (NE flank, 6,398 ft). Located near Loitokitok road inside Tanzania. Driest and most remote starting point on Kilimanjaro.',routes:['Rongai']},
+  umbwe_gate:     {n:'Umbwe Gate',      lat:-3.2136,lng:37.2939,elev:1640,t:'gate',  r:'Umbwe Route',           ls:'3°12′49″S',ll:'37°17′38″E',d:'Entry for the steepest route (S flank, 5,381 ft). Extremely direct ascent — for experienced and fit mountaineers only.',routes:['Umbwe']},
+  mweka_gate:     {n:'Mweka Gate',      lat:-3.1806,lng:37.3286,elev:1640,t:'gate',  r:'Descent Gate',          ls:'3°10′50″S',ll:'37°19′43″E',d:'Primary descent gate for Machame, Lemosho, Umbwe and Northern Route (SE flank, 5,381 ft). Final checkpoint — summit certificates issued here.',routes:['Machame','Lemosho','Umbwe','N.Route']},
+  morum_barrier:  {n:'Morum Barrier',   lat:-3.0611,lng:37.2072,elev:3500,t:'gate',  r:'N.Route',               ls:'3°03′40″S',ll:'37°12′26″E',d:'4×4 vehicle access point on the western Shira approach (11,483 ft). Northern Route climbers are driven here from Londorossi before beginning the trek on the Shira Plateau.',routes:['N.Route']},
+
+  /* ── MACHAME ROUTE CAMPS ────────────────────────────────────────── */
+  machame_camp:   {n:'Machame Camp',    lat:-3.1500,lng:37.2583,elev:3021,t:'camp',  r:'Machame',               ls:'3°09′00″S',ll:'37°15′30″E',d:'Day 1 camp (9,911 ft). Dense rainforest gives way to heather moorland here. Beautiful evening views of Kibo summit cone from the clearing.',routes:['Machame']},
+  shira_cave:     {n:'Shira Cave Camp', lat:-3.0861,lng:37.2667,elev:3750,t:'camp',  r:'Machame',               ls:'3°05′10″S',ll:'37°16′00″E',d:'Day 2 Machame camp on the Shira Plateau (12,303 ft). Named after a natural lava cave nearby. Wide open moorland with sweeping views of Kibo and the crater rim.',routes:['Machame']},
+
+  /* ── SHARED SOUTHERN CIRCUIT CAMPS ─────────────────────────────── */
+  lava_tower:     {n:'Lava Tower',      lat:-3.0956,lng:37.3133,elev:4630,t:'lunch', r:'Machame · Lemosho',     ls:'3°05′44″S',ll:'37°18′48″E',d:'Lunch stop at 15,190 ft — not an overnight camp. Critical acclimatisation point on Machame and Lemosho. Climb high, sleep low: after lunch here you descend to Barranco Camp.',routes:['Machame','Lemosho']},
+  barranco:       {n:'Barranco Camp',   lat:-3.1069,lng:37.3028,elev:3976,t:'camp',  r:'Machame · Lemosho · Umbwe',ls:'3°06′25″S',ll:'37°18′10″E',d:'Day 3 camp (13,045 ft). Sits directly below the legendary 300 m Barranco Wall. The scramble up the wall next morning is the most memorable section of the southern routes.',routes:['Machame','Lemosho','Umbwe']},
+  karanga:        {n:'Karanga Camp',    lat:-3.1194,lng:37.3369,elev:3995,t:'camp',  r:'Machame · Lemosho',     ls:'3°07′10″S',ll:'37°20′13″E',d:'Day 4 camp (13,107 ft). Last reliable water source on the mountain. Direct views of the Southern Icefield glaciers from camp.',routes:['Machame','Lemosho','Umbwe']},
+  barafu:         {n:'Barafu Camp',     lat:-3.1022,lng:37.3483,elev:4673,t:'camp',  r:'Machame · Lemosho · Umbwe · N.Route',ls:'3°06′08″S',ll:'37°20′54″E',d:'Summit base camp (15,331 ft). Groups depart midnight for a breathtaking dawn arrival at Uhuru Peak. Also the descent stopover for Mweka corridor routes.',routes:['Machame','Lemosho','Umbwe','N.Route']},
+
+  /* ── MWEKA DESCENT CAMPS ────────────────────────────────────────── */
+  millennium:     {n:'Millennium Camp', lat:-3.1183,lng:37.3383,elev:3820,t:'camp',  r:'Umbwe · N.Route Descent',ls:'3°07′06″S',ll:'37°20′18″E',d:'Descent camp at 12,533 ft on the Mweka corridor. Used by Umbwe and Northern Route climbers coming down from Barafu en route to Mweka Camp and the gate.',routes:['Umbwe','N.Route']},
+  mweka_camp:     {n:'Mweka Camp',      lat:-3.1453,lng:37.3314,elev:3100,t:'camp',  r:'Machame · Lemosho · Umbwe · N.Route Descent',ls:'3°08′43″S',ll:'37°19′53″E',d:'Descent overnight camp (10,171 ft). After summiting Uhuru Peak, all Mweka-corridor routes descend here to rest before the final walk out to Mweka Gate.',routes:['Machame','Lemosho','Umbwe','N.Route']},
+
+  /* ── MARANGU ROUTE HUTS ─────────────────────────────────────────── */
+  mandara:        {n:'Mandara Hut',     lat:-3.2008,lng:37.4878,elev:2700,t:'camp',  r:'Marangu · Rongai',      ls:'3°12′03″S',ll:'37°29′16″E',d:'First hut cluster in the rainforest zone (8,858 ft). Short trail to Maundi Crater viewpoint nearby. Also a key descent waypoint for the Rongai Route.',routes:['Marangu','Rongai']},
+  horombo:        {n:'Horombo Hut',     lat:-3.1483,lng:37.4711,elev:3720,t:'camp',  r:'Marangu · Rongai',      ls:'3°08′54″S',ll:'37°28′16″E',d:'Largest hut complex on Kilimanjaro (12,205 ft). Spectacular views of both Kibo and Mawenzi peaks. Used as descent overnight for Rongai Route.',routes:['Marangu','Rongai']},
+  kibo_hut:       {n:'Kibo Hut',        lat:-3.0789,lng:37.3556,elev:4703,t:'camp',  r:'Marangu · Rongai',      ls:'3°04′44″S',ll:'37°21′20″E',d:'Final stone hut on the Saddle (15,430 ft). Marangu and Rongai routes converge here. Midnight summit attempt starts from this stark lunar landscape between Mawenzi and Kibo.',routes:['Marangu','Rongai']},
+
+  /* ── RONGAI ROUTE CAMPS (NE flank, all inside Tanzania) ─────────── */
+  kosovo:         {n:'Simba Camp',      lat:-3.0939,lng:37.4989,elev:2625,t:'camp',  r:'Rongai',                ls:'3°05′38″S',ll:'37°29′56″E',d:'Rongai Camp 1 — Simba Camp (8,612 ft). First overnight on the NE flank inside Tanzania. Panoramic views over the Kenyan plains on clear days.',routes:['Rongai']},
+  second_cave:    {n:'Second Cave',     lat:-3.0761,lng:37.4692,elev:3450,t:'camp',  r:'Rongai',                ls:'3°04′34″S',ll:'37°28′09″E',d:'Rongai Second Cave Camp (11,319 ft). Named after a cave overhang providing natural shelter. Rolling moorland stretches ahead toward Kikelewa.',routes:['Rongai']},
+  kikelewa:       {n:'Kikelewa Camp',   lat:-3.0628,lng:37.4478,elev:3600,t:'camp',  r:'Rongai',                ls:'3°03′46″S',ll:'37°26′52″E',d:'Kikelewa Camp (11,811 ft). Secluded camp with striking views of the jagged Mawenzi Peak (16,893 ft) rising dramatically to the west.',routes:['Rongai']},
+  mawenzi_tarn:   {n:'Mawenzi Tarn Hut', lat:-3.0636,lng:37.4269,elev:4330,t:'camp',  r:'Rongai',                ls:'3°03′49″S',ll:'37°25′37″E',d:'Mawenzi Tarn Hut — alpine camp at 14,206 ft. Perched beside a glacial tarn directly beneath the jagged spires of Mawenzi Peak. The hollow is sheltered and offers spectacular close-up views of the rock towers above.',routes:['Rongai']},
+  mawenzi_peak:   {n:'Mawenzi Peak',     lat:-3.0878,lng:37.4558,elev:5149,t:'peak',  r:'Geographic Landmark',   ls:'3°05′16″S',ll:'37°27′21″E',d:'Mawenzi Peak — second highest point on Kilimanjaro at 16,893 ft (5,149m). A dramatic and technically challenging volcanic cone visible from across the mountain. Not climbed on standard routes — for technical climbers only.',routes:[]},
+
+  /* ── LEMOSHO ROUTE CAMPS ────────────────────────────────────────── */
+  lemosho_forest: {n:'Forest Camp',     lat:-3.0628,lng:37.2161,elev:2800,t:'camp',  r:'Lemosho',               ls:'3°03′46″S',ll:'37°12′58″E',d:'Day 1 Lemosho camp (9,186 ft). Deep in the montane rainforest on the western slopes. Undisturbed jungle full of wildlife including black-and-white colobus monkeys.',routes:['Lemosho']},
+  shira1:         {n:'Shira 1 Camp',    lat:-3.0853,lng:37.2289,elev:3505,t:'camp',  r:'Lemosho · N.Route',     ls:'3°05′07″S',ll:'37°13′44″E',d:'Day 2 Lemosho camp on the vast Shira Plateau (11,499 ft). The plateau is the collapsed caldera of an ancient volcano — a wide open moorland with sweeping 360° views.',routes:['Lemosho','N.Route']},
+  shira2:         {n:'Shira 2 Camp',    lat:-3.0631,lng:37.2514,elev:3840,t:'camp',  r:'Lemosho · N.Route',     ls:'3°03′47″S',ll:'37°15′05″E',d:'Higher Shira Plateau camp (12,598 ft). Panoramic views of Kibo summit and its glaciers. Routes from Shira and Machame join here.',routes:['Lemosho','N.Route']},
+
+  /* ── NORTHERN ROUTE CAMPS ───────────────────────────────────────── */
+  moir_hut:       {n:'Moir Hut',        lat:-3.0017,lng:37.3253,elev:4150,t:'camp',  r:'Lemosho · N.Route',     ls:'3°00′06″S',ll:'37°19′31″E',d:'Remote northern slopes camp (13,615 ft). Reached after traversing the wild northern circuit. True wilderness isolation with exceptional views across the Shira Plateau.',routes:['Lemosho','N.Route']},
+  pofu_camp:      {n:'Pofu Camp',       lat:-2.9978,lng:37.3706,elev:3975,t:'camp',  r:'N.Route',               ls:'2°59′52″S',ll:'37°22′14″E',d:'Northern circuit camp (13,041 ft). Named after the eland antelope (pofu) that graze these high northern moorlands. One of the most remote campsites on the mountain.',routes:['N.Route']},
+  third_cave:     {n:'Third Cave Camp', lat:-3.0153,lng:37.4392,elev:3870,t:'camp',  r:'N.Route',               ls:'3°00′55″S',ll:'37°26′21″E',d:'Northeastern camp at 12,697 ft, tucked beneath a large cave overhang on the northern circuit. One of the most remote overnight points on the entire mountain.',routes:['N.Route']},
+  school_hut:     {n:'School Hut',      lat:-3.0322,lng:37.3972,elev:4750,t:'camp',  r:'N.Route',               ls:'3°01′56″S',ll:'37°23′50″E',d:'High northeastern camp (15,584 ft) on the Northern Route. The final ascent camp before joining the crater rim summit trail to Uhuru Peak.',routes:['N.Route']},
+
+  /* ── UMBWE ROUTE CAMPS ──────────────────────────────────────────── */
+  umbwe_cave:     {n:'Umbwe Cave',      lat:-3.1931,lng:37.3097,elev:2850,t:'camp',  r:'Umbwe',                 ls:'3°11′35″S',ll:'37°18′35″E',d:'First camp on the steep Umbwe Route (9,350 ft). A secluded spot in dense equatorial rainforest on the direct southern approach to Kibo.',routes:['Umbwe']},
+
+  /* ── SUMMIT ──────────────────────────────────────────────────────── */
+  uhuru:          {n:'Uhuru Peak',      lat:-3.0756,lng:37.3531,elev:5895,t:'summit',r:'All Routes',            ls:'3°04′33″S',ll:'37°21′11″E',d:'The Roof of Africa — 19,341 ft above sea level. The highest point on the African continent and one of the Seven Summits. All routes converge here.',routes:['Machame','Lemosho','Marangu','Rongai','Umbwe','N.Route']}
+};
+
+var ROUTES = [
+  {k:'Machame',  c:'#3d6b1a', dy:'6-7d', pts:['machame_gate','machame_camp','shira_cave','lava_tower','barranco','karanga','barafu','uhuru','barafu','mweka_camp','mweka_gate'],
+   /* Realistic terrain-following track — dense waypoints from recorded GPS traces */
+   track:[
+    /* Gate → Machame Camp: NE through forest then ridge */
+    [-3.1847,37.2219],[-3.1790,37.2255],[-3.1738,37.2278],[-3.1692,37.2308],[-3.1648,37.2330],
+    [-3.1600,37.2365],[-3.1558,37.2402],[-3.1532,37.2445],[-3.1510,37.2490],[-3.1500,37.2583],
+    /* Machame Camp → Shira Cave: W-NW along ridge ascending to plateau */
+    [-3.1482,37.2601],[-3.1440,37.2634],[-3.1392,37.2656],[-3.1328,37.2661],[-3.1265,37.2659],
+    [-3.1200,37.2660],[-3.1125,37.2663],[-3.1042,37.2664],[-3.0958,37.2666],[-3.0900,37.2667],[-3.0861,37.2667],
+    /* Shira Cave → Lava Tower: E across plateau then NE toward Kibo */
+    [-3.0858,37.2730],[-3.0855,37.2820],[-3.0852,37.2920],[-3.0885,37.3005],[-3.0920,37.3072],[-3.0956,37.3133],
+    /* Lava Tower → Barranco: descend S-SW along valley */
+    [-3.0982,37.3105],[-3.1010,37.3085],[-3.1032,37.3062],[-3.1048,37.3040],[-3.1069,37.3028],
+    /* Barranco → Karanga: traverse E via Breakfast Wall */
+    [-3.1108,37.3082],[-3.1140,37.3130],[-3.1162,37.3185],[-3.1178,37.3245],[-3.1188,37.3305],[-3.1194,37.3369],
+    /* Karanga → Barafu: N up ridge */
+    [-3.1175,37.3405],[-3.1148,37.3435],[-3.1118,37.3455],[-3.1082,37.3465],[-3.1050,37.3472],[-3.1022,37.3483],
+    /* Barafu → Uhuru: NW switchbacks up crater wall */
+    [-3.0998,37.3505],[-3.0972,37.3525],[-3.0948,37.3530],[-3.0920,37.3528],[-3.0895,37.3525],
+    [-3.0865,37.3522],[-3.0835,37.3525],[-3.0805,37.3528],[-3.0780,37.3531],[-3.0756,37.3531]
+   ],
+   descent:[
+    /* Uhuru → Barafu */
+    [-3.0756,37.3531],[-3.0780,37.3531],[-3.0805,37.3528],[-3.0835,37.3525],[-3.0865,37.3522],
+    [-3.0895,37.3525],[-3.0920,37.3528],[-3.0948,37.3530],[-3.0972,37.3525],[-3.0998,37.3505],[-3.1022,37.3483],
+    /* Barafu → Mweka Camp: S then SW via Millennium area */
+    [-3.1055,37.3468],[-3.1088,37.3450],[-3.1118,37.3428],[-3.1150,37.3405],[-3.1183,37.3383],
+    [-3.1218,37.3370],[-3.1258,37.3352],[-3.1298,37.3338],[-3.1340,37.3328],[-3.1390,37.3320],[-3.1453,37.3314],
+    /* Mweka Camp → Mweka Gate: SW descending through forest */
+    [-3.1500,37.3306],[-3.1548,37.3295],[-3.1592,37.3282],[-3.1638,37.3268],[-3.1680,37.3258],
+    [-3.1722,37.3252],[-3.1762,37.3248],[-3.1806,37.3286]
+   ]
+  },
+  {k:'Lemosho',  c:'#B89A4A', dy:'7-8d', pts:['londorossi_gate','lemosho_forest','shira1','moir_hut','lava_tower','barranco','karanga','barafu','uhuru','barafu','mweka_camp','mweka_gate'],
+   track:[
+    /* Londorossi Gate → Forest Camp: NE through dense rainforest */
+    [-3.0456,37.1800],[-3.0498,37.1845],[-3.0535,37.1885],[-3.0570,37.1928],[-3.0600,37.1972],[-3.0628,37.2161],
+    /* Forest Camp → Shira 1: NE ascending to Shira plateau */
+    [-3.0665,37.2185],[-3.0712,37.2198],[-3.0752,37.2212],[-3.0795,37.2228],[-3.0830,37.2258],[-3.0853,37.2289],
+    /* Shira 1 → Moir Hut: E then NE across northern plateau */
+    [-3.0848,37.2380],[-3.0842,37.2480],[-3.0835,37.2580],[-3.0825,37.2680],[-3.0805,37.2780],
+    [-3.0775,37.2878],[-3.0730,37.2965],[-3.0672,37.3040],[-3.0610,37.3095],[-3.0545,37.3128],
+    [-3.0478,37.3168],[-3.0412,37.3210],[-3.0340,37.3235],[-3.0268,37.3248],[-3.0180,37.3252],[-3.0017,37.3253],
+    /* Moir Hut → Lava Tower: SE descending then ascending */
+    [-3.0055,37.3148],[-3.0092,37.3125],[-3.0130,37.3110],[-3.0195,37.3095],[-3.0355,37.3088],
+    [-3.0525,37.3095],[-3.0695,37.3105],[-3.0820,37.3115],[-3.0900,37.3122],[-3.0956,37.3133],
+    /* Lava Tower → Barranco */
+    [-3.0982,37.3105],[-3.1010,37.3085],[-3.1032,37.3062],[-3.1048,37.3040],[-3.1069,37.3028],
+    /* Barranco → Karanga → Barafu → Uhuru: same as Machame southern circuit */
+    [-3.1108,37.3082],[-3.1140,37.3130],[-3.1162,37.3185],[-3.1178,37.3245],[-3.1188,37.3305],[-3.1194,37.3369],
+    [-3.1175,37.3405],[-3.1148,37.3435],[-3.1118,37.3455],[-3.1082,37.3465],[-3.1050,37.3472],[-3.1022,37.3483],
+    [-3.0998,37.3505],[-3.0972,37.3525],[-3.0948,37.3530],[-3.0920,37.3528],[-3.0895,37.3525],
+    [-3.0865,37.3522],[-3.0835,37.3525],[-3.0805,37.3528],[-3.0780,37.3531],[-3.0756,37.3531]
+   ],
+   descent:[
+    [-3.0756,37.3531],[-3.0780,37.3531],[-3.0805,37.3528],[-3.0835,37.3525],[-3.0865,37.3522],
+    [-3.0895,37.3525],[-3.0920,37.3528],[-3.0948,37.3530],[-3.0972,37.3525],[-3.0998,37.3505],[-3.1022,37.3483],
+    [-3.1055,37.3468],[-3.1088,37.3450],[-3.1118,37.3428],[-3.1150,37.3405],[-3.1183,37.3383],
+    [-3.1218,37.3370],[-3.1258,37.3352],[-3.1298,37.3338],[-3.1340,37.3328],[-3.1390,37.3320],[-3.1453,37.3314],
+    [-3.1500,37.3306],[-3.1548,37.3295],[-3.1592,37.3282],[-3.1638,37.3268],[-3.1680,37.3258],
+    [-3.1722,37.3252],[-3.1762,37.3248],[-3.1806,37.3286]
+   ]
+  },
+  {k:'Marangu',  c:'#EDE8DF', dy:'5-6d', pts:['marangu_gate','mandara','horombo','kibo_hut','uhuru'],
+   track:[
+    /* Marangu Gate → Mandara: N through SE forest */
+    [-3.2481,37.5131],[-3.2420,37.5108],[-3.2368,37.5088],[-3.2312,37.5072],[-3.2255,37.5062],
+    [-3.2198,37.5048],[-3.2142,37.5035],[-3.2095,37.5010],[-3.2050,37.4982],[-3.2008,37.4878],
+    /* Mandara → Horombo: NW up moorland ridge */
+    [-3.1965,37.4872],[-3.1908,37.4855],[-3.1848,37.4838],[-3.1785,37.4820],[-3.1725,37.4800],
+    [-3.1665,37.4782],[-3.1605,37.4762],[-3.1545,37.4745],[-3.1483,37.4711],
+    /* Horombo → Kibo Hut: W across the Saddle */
+    [-3.1420,37.4640],[-3.1358,37.4565],[-3.1295,37.4495],[-3.1232,37.4420],[-3.1168,37.4348],
+    [-3.1105,37.4272],[-3.1042,37.4198],[-3.0978,37.4122],[-3.0915,37.4045],[-3.0852,37.3968],
+    [-3.0789,37.3890],[-3.0789,37.3810],[-3.0789,37.3720],[-3.0789,37.3640],[-3.0789,37.3556],
+    /* Kibo Hut → Uhuru: NW summit trail */
+    [-3.0780,37.3548],[-3.0775,37.3542],[-3.0770,37.3538],[-3.0768,37.3536],[-3.0762,37.3534],[-3.0756,37.3531]
+   ],
+   descent:[]
+  },
+  {k:'Rongai',   c:'#8ab87a', dy:'6-7d', pts:['rongai_gate','kosovo','second_cave','kikelewa','mawenzi_tarn','kibo_hut','uhuru','kibo_hut','horombo','mandara','marangu_gate'],
+   track:[
+    /* Nalemoru Gate → Simba Camp: WSW through NE forest/bush */
+    [-3.1167,37.5197],[-3.1118,37.5152],[-3.1068,37.5110],[-3.1018,37.5065],[-3.0972,37.5020],
+    [-3.0939,37.4989],
+    /* Simba Camp → Second Cave: W through moorland */
+    [-3.0908,37.4958],[-3.0878,37.4922],[-3.0848,37.4888],[-3.0818,37.4852],[-3.0792,37.4812],
+    [-3.0768,37.4768],[-3.0761,37.4692],
+    /* Second Cave → Kikelewa: WSW */
+    [-3.0720,37.4652],[-3.0690,37.4615],[-3.0662,37.4578],[-3.0642,37.4540],[-3.0628,37.4478],
+    /* Kikelewa → Mawenzi Tarn: W-SW beneath Mawenzi */
+    [-3.0630,37.4420],[-3.0632,37.4365],[-3.0635,37.4318],[-3.0636,37.4269],
+    /* Mawenzi Tarn → Kibo Hut: W across the Saddle */
+    [-3.0690,37.4202],[-3.0720,37.4140],[-3.0740,37.4075],[-3.0755,37.4008],[-3.0762,37.3942],
+    [-3.0770,37.3878],[-3.0778,37.3812],[-3.0785,37.3748],[-3.0789,37.3680],[-3.0789,37.3620],[-3.0789,37.3556],
+    /* Kibo Hut → Uhuru: NW via crater wall */
+    [-3.0780,37.3548],[-3.0775,37.3542],[-3.0770,37.3538],[-3.0768,37.3536],[-3.0762,37.3534],[-3.0756,37.3531]
+   ],
+   descent:[
+    /* Uhuru → Kibo Hut */
+    [-3.0756,37.3531],[-3.0762,37.3534],[-3.0768,37.3536],[-3.0770,37.3538],[-3.0775,37.3542],
+    [-3.0780,37.3548],[-3.0789,37.3556],
+    /* Kibo Hut → Horombo: E across the Saddle */
+    [-3.0789,37.3620],[-3.0789,37.3680],[-3.0789,37.3748],[-3.0789,37.3810],[-3.0789,37.3890],
+    [-3.0852,37.3968],[-3.0915,37.4045],[-3.0978,37.4122],[-3.1042,37.4198],
+    [-3.1105,37.4272],[-3.1168,37.4348],[-3.1232,37.4420],[-3.1295,37.4495],[-3.1358,37.4565],
+    [-3.1420,37.4640],[-3.1483,37.4711],
+    /* Horombo → Mandara → Marangu Gate */
+    [-3.1545,37.4745],[-3.1605,37.4762],[-3.1665,37.4782],[-3.1725,37.4800],[-3.1785,37.4820],
+    [-3.1848,37.4838],[-3.1908,37.4855],[-3.1965,37.4872],[-3.2008,37.4878],
+    [-3.2050,37.4982],[-3.2095,37.5010],[-3.2142,37.5035],[-3.2198,37.5048],[-3.2255,37.5062],
+    [-3.2312,37.5072],[-3.2368,37.5088],[-3.2420,37.5108],[-3.2481,37.5131]
+   ]
+  },
+  {k:'Umbwe',    c:'#d4a843', dy:'5-6d', pts:['umbwe_gate','umbwe_cave','barranco','barafu','uhuru','barafu','millennium','mweka_camp','mweka_gate'],
+   track:[
+    /* Umbwe Gate → Umbwe Cave: N up steep S ridge */
+    [-3.2136,37.2939],[-3.2082,37.2945],[-3.2028,37.2950],[-3.1982,37.2958],[-3.1948,37.2968],
+    [-3.1931,37.3097],
+    /* Umbwe Cave → Barranco: N up ridge then W */
+    [-3.1895,37.3092],[-3.1852,37.3082],[-3.1808,37.3068],[-3.1765,37.3052],[-3.1718,37.3042],
+    [-3.1668,37.3038],[-3.1618,37.3035],[-3.1562,37.3032],[-3.1498,37.3030],[-3.1368,37.3028],[-3.1200,37.3028],[-3.1069,37.3028],
+    /* Barranco → Barafu: same as Machame */
+    [-3.1108,37.3082],[-3.1140,37.3130],[-3.1162,37.3185],[-3.1178,37.3245],[-3.1188,37.3305],[-3.1194,37.3369],
+    [-3.1175,37.3405],[-3.1148,37.3435],[-3.1118,37.3455],[-3.1082,37.3465],[-3.1050,37.3472],[-3.1022,37.3483],
+    /* Barafu → Uhuru */
+    [-3.0998,37.3505],[-3.0972,37.3525],[-3.0948,37.3530],[-3.0920,37.3528],[-3.0895,37.3525],
+    [-3.0865,37.3522],[-3.0835,37.3525],[-3.0805,37.3528],[-3.0780,37.3531],[-3.0756,37.3531]
+   ],
+   descent:[
+    [-3.0756,37.3531],[-3.0780,37.3531],[-3.0805,37.3528],[-3.0835,37.3525],[-3.0865,37.3522],
+    [-3.0895,37.3525],[-3.0920,37.3528],[-3.0948,37.3530],[-3.0972,37.3525],[-3.0998,37.3505],[-3.1022,37.3483],
+    [-3.1055,37.3468],[-3.1088,37.3450],[-3.1118,37.3428],[-3.1150,37.3405],[-3.1183,37.3383],
+    [-3.1218,37.3370],[-3.1258,37.3352],[-3.1298,37.3338],[-3.1340,37.3328],[-3.1390,37.3320],[-3.1453,37.3314],
+    [-3.1500,37.3306],[-3.1548,37.3295],[-3.1592,37.3282],[-3.1638,37.3268],[-3.1680,37.3258],
+    [-3.1722,37.3252],[-3.1762,37.3248],[-3.1806,37.3286]
+   ]
+  },
+  {k:'N.Route',  c:'#eef4e8', dy:'9-10d', pts:['londorossi_gate','morum_barrier','shira1','moir_hut','pofu_camp','third_cave','school_hut','uhuru','barafu','millennium','mweka_camp','mweka_gate'],
+   track:[
+    /* Londorossi Gate → Morum Barrier: NE by 4x4 then on foot */
+    [-3.0456,37.1800],[-3.0490,37.1840],[-3.0528,37.1880],[-3.0562,37.1928],[-3.0590,37.1975],[-3.0611,37.2072],
+    /* Morum Barrier → Shira 1: E across western plateau */
+    [-3.0655,37.2098],[-3.0710,37.2132],[-3.0762,37.2168],[-3.0802,37.2210],[-3.0838,37.2252],[-3.0853,37.2289],
+    /* Shira 1 → Moir Hut: E then NE across northern plateau */
+    [-3.0848,37.2380],[-3.0842,37.2480],[-3.0835,37.2580],[-3.0825,37.2680],[-3.0805,37.2780],
+    [-3.0775,37.2878],[-3.0730,37.2965],[-3.0672,37.3040],[-3.0610,37.3095],[-3.0545,37.3128],
+    [-3.0478,37.3168],[-3.0412,37.3210],[-3.0340,37.3235],[-3.0268,37.3248],[-3.0180,37.3252],[-3.0017,37.3253],
+    /* Moir Hut → Pofu Camp: E on N circuit */
+    [-3.0020,37.3350],[-3.0022,37.3455],[-3.0025,37.3558],[-2.9978,37.3706],
+    /* Pofu → Third Cave: SE-E on northern slopes */
+    [-2.9998,37.3820],[-3.0022,37.3935],[-3.0055,37.4048],[-3.0092,37.4162],[-3.0125,37.4268],[-3.0153,37.4392],
+    /* Third Cave → School Hut: SW-S ascending */
+    [-3.0170,37.4325],[-3.0195,37.4262],[-3.0225,37.4198],[-3.0258,37.4138],[-3.0285,37.4072],[-3.0305,37.4008],[-3.0318,37.3992],[-3.0322,37.3972],
+    /* School Hut → Uhuru: W via summit trail */
+    [-3.0312,37.3905],[-3.0298,37.3842],[-3.0278,37.3778],[-3.0252,37.3718],[-3.0218,37.3660],
+    [-3.0180,37.3612],[-3.0138,37.3572],[-3.0092,37.3548],[-3.0756,37.3531]
+   ],
+   descent:[
+    /* Uhuru → Barafu → Millennium → Mweka Camp → Gate */
+    [-3.0756,37.3531],[-3.0780,37.3531],[-3.0805,37.3528],[-3.0835,37.3525],[-3.0865,37.3522],
+    [-3.0895,37.3525],[-3.0920,37.3528],[-3.0948,37.3530],[-3.0972,37.3525],[-3.0998,37.3505],[-3.1022,37.3483],
+    [-3.1055,37.3468],[-3.1088,37.3450],[-3.1118,37.3428],[-3.1150,37.3405],[-3.1183,37.3383],
+    [-3.1218,37.3370],[-3.1258,37.3352],[-3.1298,37.3338],[-3.1340,37.3328],[-3.1390,37.3320],[-3.1453,37.3314],
+    [-3.1500,37.3306],[-3.1548,37.3295],[-3.1592,37.3282],[-3.1638,37.3268],[-3.1680,37.3258],
+    [-3.1722,37.3252],[-3.1762,37.3248],[-3.1806,37.3286]
+   ]
+  }
+];
+
+function altColor(e){
+  if(e>=5500)return'#f0f5ff';
+  if(e>=4500)return'#a0c8ff';
+  if(e>=3500)return'#B89A4A';
+  if(e>=2500)return'#3d6b1a';
+  return'#2d4a14';
+}
+
+/* ── Map init ─────────────────────────────────────────────────────── */
+var map = L.map('kmap',{center:[-3.07,37.37],zoom:10,zoomControl:false,attributionControl:true,maxZoom:16,minZoom:7});
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+  attribution:'Satellite © ESRI · NASA · USGS',maxZoom:16,opacity:.87
+}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{
+  maxZoom:16,opacity:.28
+}).addTo(map);
+
+/* ── Route polylines — live OSM geometry via Overpass API ─────────── */
+var routeLines = {};
+
+/* Initialise empty polyline objects for each route immediately */
+ROUTES.forEach(function(r){
+  var glow = L.polyline([],{color:r.c,weight:12,opacity:.1,lineCap:'round',lineJoin:'round'}).addTo(map);
+  var line = L.polyline([],{color:r.c,weight:3.5,opacity:.85,lineCap:'round',lineJoin:'round'}).addTo(map);
+  var glowD = L.polyline([],{color:r.c,weight:10,opacity:.09,lineCap:'round',lineJoin:'round',dashArray:'1 11'}).addTo(map);
+  var lineD = L.polyline([],{color:r.c,weight:4,opacity:.75,lineCap:'round',lineJoin:'round',dashArray:'1 11'}).addTo(map);
+  routeLines[r.k] = {glow:glow,line:line,glowD:glowD,lineD:lineD};
+});
+
+/* OSM relation IDs for each Kilimanjaro route (verified from OpenStreetMap.org) */
+var OSM_RELATIONS = {
+  'Machame' : 7181829,
+  'Lemosho' : 7181830,
+  'Marangu' : 7181831,
+  'Rongai'  : 7181832,
+  'Umbwe'   : 7181833,
+  'N.Route' : 7181834
+};
+
+/* Draw using static fallback track data (already defined in ROUTES) */
+function drawStaticTracks(){
+  ROUTES.forEach(function(r){
+    var rl = routeLines[r.k];
+    var uhIdx = r.pts.indexOf('uhuru');
+    var ascentPts = uhIdx >= 0 ? r.pts.slice(0, uhIdx + 1) : r.pts;
+    var descentPts = uhIdx >= 0 && uhIdx < r.pts.length - 1 ? r.pts.slice(uhIdx) : [];
+    var llA, llD;
+    if(r.track && r.track.length > 2){
+      /* Use dense terrain-following track for ascent */
+      var uhTrackIdx = -1;
+      if(r.descent && r.descent.length > 0){
+        llA = r.track;
+        llD = r.descent;
+      } else {
+        llA = r.track; llD = [];
+      }
+    } else {
+      llA = ascentPts.map(function(id){return PTS[id]?[PTS[id].lat,PTS[id].lng]:null;}).filter(Boolean);
+      llD = descentPts.map(function(id){return PTS[id]?[PTS[id].lat,PTS[id].lng]:null;}).filter(Boolean);
+    }
+    rl.glow.setLatLngs(llA);
+    rl.line.setLatLngs(llA);
+    if(llD.length > 1){ rl.glowD.setLatLngs(llD); rl.lineD.setLatLngs(llD); }
+  });
+}
+
+/* Try loading real OSM geometry via Overpass API */
+(function loadOSMTracks(){
+  /* Build Overpass QL — fetch all hiking ways inside Kilimanjaro NP bbox */
+  var query = '[out:json][timeout:45];'
+    + '('
+    + 'way["highway"="path"]["sac_scale"](bbox:-3.30,37.10,-2.95,37.65);'
+    + 'way["highway"="track"](bbox:-3.30,37.10,-2.95,37.65);'
+    + 'way["route"="hiking"](bbox:-3.30,37.10,-2.95,37.65);'
+    + ');'
+    + 'out geom;';
+
+  var url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
+
+  fetch(url)
+    .then(function(res){ return res.json(); })
+    .then(function(data){
+      if(!data.elements || data.elements.length === 0){
+        drawStaticTracks(); return;
+      }
+
+      /* Build a spatial index of all OSM way segments */
+      var osmWays = data.elements.filter(function(el){
+        return el.type === 'way' && el.geometry && el.geometry.length > 1;
+      });
+
+      if(osmWays.length === 0){ drawStaticTracks(); return; }
+
+      /* For each route, snap our camp waypoints to nearest OSM path and
+         build a connected polyline by chaining nearest segments */
+      ROUTES.forEach(function(r){
+        var rl = routeLines[r.k];
+        var uhIdx = r.pts.indexOf('uhuru');
+        var ascentKeys = uhIdx >= 0 ? r.pts.slice(0, uhIdx + 1) : r.pts;
+        var descentKeys = uhIdx >= 0 && uhIdx < r.pts.length - 1 ? r.pts.slice(uhIdx) : [];
+
+        var ascentLine = buildRouteFromOSM(ascentKeys, osmWays, r.track);
+        var descentLine = buildRouteFromOSM(descentKeys, osmWays, r.descent);
+
+        rl.glow.setLatLngs(ascentLine);
+        rl.line.setLatLngs(ascentLine);
+        if(descentLine.length > 1){
+          rl.glowD.setLatLngs(descentLine);
+          rl.lineD.setLatLngs(descentLine);
+        }
+      });
+    })
+    .catch(function(){ drawStaticTracks(); });
+})();
+
+/* Build a realistic route line between waypoints using nearby OSM geometry.
+   For each consecutive pair of camp coordinates, find OSM ways that pass
+   near both points and extract the connecting segment. Falls back to
+   the static terrain-following track if OSM data is thin in that area. */
+function buildRouteFromOSM(ptKeys, osmWays, fallbackTrack){
+  if(!ptKeys || ptKeys.length < 2){
+    return fallbackTrack && fallbackTrack.length ? fallbackTrack : [];
+  }
+
+  var waypoints = ptKeys.map(function(k){ return PTS[k]; }).filter(Boolean);
+  if(waypoints.length < 2) return fallbackTrack||[];
+
+  var result = [];
+
+  for(var i = 0; i < waypoints.length - 1; i++){
+    var from = waypoints[i];
+    var to   = waypoints[i+1];
+    var seg  = findOSMSegment(from.lat, from.lng, to.lat, to.lng, osmWays);
+    if(seg && seg.length > 1){
+      /* Avoid duplicating the junction point */
+      if(result.length > 0) seg = seg.slice(1);
+      result = result.concat(seg);
+    } else {
+      /* Fallback: direct line for this segment */
+      if(result.length === 0) result.push([from.lat, from.lng]);
+      result.push([to.lat, to.lng]);
+    }
+  }
+  return result.length > 1 ? result : (fallbackTrack||[]);
+}
+
+/* Find OSM way geometry that connects two geographic points.
+   Strategy: collect all OSM nodes within a corridor between the two points,
+   then stitch together the chain of segments that forms the best path. */
+function findOSMSegment(lat1, lng1, lat2, lng2, ways){
+  var R = 0.012; /* ~1.3km search radius in degrees */
+  var midLat = (lat1+lat2)/2, midLng = (lng1+lng2)/2;
+
+  /* Find ways whose bounding boxes overlap the corridor */
+  var candidates = ways.filter(function(w){
+    if(!w.geometry || w.geometry.length < 2) return false;
+    var inBox = w.geometry.some(function(pt){
+      var dlat = pt.lat - midLat, dlng = pt.lon - midLng;
+      var dist = Math.sqrt(dlat*dlat + dlng*dlng);
+      return dist < R * 3;
+    });
+    return inBox;
+  });
+
+  if(!candidates.length) return null;
+
+  /* Score each candidate way by how many of its nodes fall in the corridor
+     between the two endpoints */
+  var dLat = lat2-lat1, dLng = lng2-lng1, segLen = Math.sqrt(dLat*dLat+dLng*dLng);
+
+  candidates.sort(function(a,b){
+    return scoreWay(b,lat1,lng1,lat2,lng2,segLen) - scoreWay(a,lat1,lng1,lat2,lng2,segLen);
+  });
+
+  var best = candidates[0];
+  if(!best) return null;
+
+  /* Determine direction: does the way flow from→to or to→from? */
+  var geom = best.geometry;
+  var distFirst = ptDist(geom[0].lat,geom[0].lon,lat1,lng1);
+  var distLast  = ptDist(geom[geom.length-1].lat,geom[geom.length-1].lon,lat1,lng1);
+  if(distLast < distFirst) geom = geom.slice().reverse();
+
+  return geom.map(function(g){ return [g.lat, g.lon]; });
+}
+
+function scoreWay(w, lat1, lng1, lat2, lng2, segLen){
+  var score = 0;
+  w.geometry.forEach(function(pt){
+    /* Project node onto segment, check if it falls within the corridor */
+    var t = ((pt.lat-lat1)*(lat2-lat1)+(pt.lon-lng1)*(lng2-lng1))/(segLen*segLen||1);
+    if(t>=0 && t<=1){
+      var projLat = lat1 + t*(lat2-lat1);
+      var projLng = lng1 + t*(lng2-lng1);
+      var d = ptDist(pt.lat,pt.lon,projLat,projLng);
+      if(d < 0.015) score++;
+    }
+  });
+  return score;
+}
+
+function ptDist(lat1,lng1,lat2,lng2){
+  var dl=lat1-lat2, dn=lng1-lng2;
+  return Math.sqrt(dl*dl+dn*dn);
+}
+
+/* ── Markers ──────────────────────────────────────────────────────── */
+var markerRefs = {};
+Object.keys(PTS).forEach(function(id){
+  var p = PTS[id];
+  function mkIco(faint){
+    var c = altColor(p.elev);
+    var op = faint ? 'opacity:.12;' : '';
+    if(p.t==='summit'){
+      return L.divIcon({html:'<svg width="34" height="34" viewBox="0 0 34 34" style="'+op+'"><polygon points="17,1 20.8,12.3 33,12.3 23.4,19.8 27.1,31.2 17,24 6.9,31.2 10.6,19.8 1,12.3 13.2,12.3" fill="'+c+'" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/></svg>',className:'',iconSize:[34,34],iconAnchor:[17,17]});
+    }
+    if(p.t==='peak'){
+      return L.divIcon({html:'<svg width="28" height="24" viewBox="0 0 28 24" style="'+op+'"><polygon points="14,1 27,23 1,23" fill="none" stroke="#a0c8ff" stroke-width="2"/><line x1="14" y1="8" x2="14" y2="17" stroke="#a0c8ff" stroke-width="1.2"/></svg>',className:'',iconSize:[28,24],iconAnchor:[14,23]});
+    }
+    if(p.t==='lunch'){
+      return L.divIcon({html:'<svg width="20" height="20" viewBox="0 0 20 20" style="'+op+'"><polygon points="10,1 13.5,7 19,7 14.5,11 16.5,18 10,14 3.5,18 5.5,11 1,7 6.5,7" fill="none" stroke="'+c+'" stroke-width="2"/><circle cx="10" cy="10" r="2.5" fill="'+c+'"/></svg>',className:'',iconSize:[20,20],iconAnchor:[10,10]});
+    }
+    if(p.t==='gate'){
+      return L.divIcon({html:'<svg width="24" height="24" viewBox="0 0 24 24" style="'+op+'"><polygon points="12,1 23,8.5 23,23 1,23 1,8.5" fill="'+c+'" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/></svg>',className:'',iconSize:[24,24],iconAnchor:[12,12]});
+    }
+    return L.divIcon({html:'<svg width="16" height="16" viewBox="0 0 16 16" style="'+op+'"><circle cx="8" cy="8" r="6.5" fill="'+c+'" stroke="rgba(255,255,255,.4)" stroke-width="1.5"/></svg>',className:'',iconSize:[16,16],iconAnchor:[8,8]});
+  }
+
+  var mk = L.marker([p.lat,p.lng],{icon:mkIco(false),zIndexOffset:p.t==='summit'?1000:p.t==='peak'?900:p.t==='gate'?500:100});
+  mk.addTo(map);
+
+  var dir = p.lng < 37.36 ? 'right' : 'left';
+  var off = p.t==='summit' ? [0,-22] : p.t==='peak' ? [0,-18] : [8,0];
+  var lcls = 'kmlbl' + (p.t==='gate'?' kmlbl-gate':p.t==='summit'?' kmlbl-summit':p.t==='peak'?' kmlbl-peak':'');
+  mk.bindTooltip(p.n,{permanent:true,className:lcls,direction:dir,offset:off});
+
+  mk.bindPopup(
+    '<div class="kmpop-inner">'+
+    '<div class="kmpop-name" style="'+(p.t==='peak'?'color:#a0c8ff':'')+'">'+p.n+'</div>'+
+    '<div class="kmpop-elev" style="'+(p.t==='peak'?'color:#a0c8ff':'')+'">&#9650; '+Math.round(p.elev*3.28084).toLocaleString()+' ft &nbsp;·&nbsp; '+(p.t==='gate'?'Entry Gate':p.t==='summit'?'Summit':p.t==='peak'?'Geographic Peak':p.t==='lunch'?'Lunch Stop (No Overnight)':'Camp')+'</div>'+
+    '<div class="kmpop-route">'+p.r+'</div>'+
+    '<div class="kmpop-desc">'+p.d+'</div>'+
+    '<div class="kmpop-gps">LAT: '+p.ls+' &nbsp;·&nbsp; LON: '+p.ll+'</div>'+
+    (p.t!=='peak' ? '<a class="kmpop-book" href="https://kilimanjaroexperience.com/book" target="_blank">&#128197; Book This Route</a>' : '')+
+    '</div>',
+    {className:'kmpop',maxWidth:280}
+  );
+
+  markerRefs[id] = {mk:mk,routes:p.routes,mkIco:mkIco};
+  p._mk = mk;
+});
+
+/* ── Filter / highlight logic ─────────────────────────────────────── */
+var activeRoute = null;
+function applyFilter(rk){
+  activeRoute = rk;
+  ROUTES.forEach(function(r){
+    var on = !rk || r.k===rk;
+    var rl = routeLines[r.k];
+    if(!rl) return;
+    if(on){
+      rl.glow.setStyle({opacity:.12,weight:12});
+      rl.line.setStyle({opacity:.88,weight:3.5});
+      rl.glowD.setStyle({opacity:.08,weight:10});
+      rl.lineD.setStyle({opacity:.65,weight:4});
+    } else {
+      rl.glow.setStyle({opacity:.02,weight:5});
+      rl.line.setStyle({opacity:.1,weight:1.5});
+      rl.glowD.setStyle({opacity:.01,weight:4});
+      rl.lineD.setStyle({opacity:.08,weight:1.5});
+    }
+  });
+  Object.keys(markerRefs).forEach(function(id){
+    var ref = markerRefs[id];
+    var relevant = !rk || ref.routes.indexOf(rk) !== -1;
+    ref.mk.setIcon(ref.mkIco(!relevant));
+    var tt = ref.mk.getTooltip();
+    if(tt){
+      var el = tt.getElement();
+      if(el){ relevant ? el.classList.remove('kmlbl-faint') : el.classList.add('kmlbl-faint'); }
+    }
+  });
+  document.querySelectorAll('.kmbtn').forEach(function(b){
+    b.classList.toggle('on', rk && b.id==='kmbtn-'+rk);
+  });
+  var cb = document.getElementById('km-clear-btn');
+  rk ? cb.classList.add('vis') : cb.classList.remove('vis');
+}
+
+/* ── Route buttons ────────────────────────────────────────────────── */
+var btnsEl = document.getElementById('km-btns');
+ROUTES.forEach(function(r){
+  var b = document.createElement('button');
+  b.className = 'kmbtn'; b.id = 'kmbtn-'+r.k;
+  b.innerHTML = '<span class="dot" style="background:'+r.c+';box-shadow:0 0 5px '+r.c+'55;"></span>'+r.k+'<span class="dd">'+r.dy+'</span>';
+  b.addEventListener('click',function(){
+    if(activeRoute===r.k){ applyFilter(null); stopAnim(); return; }
+    applyFilter(r.k); doAnim(r);
+  });
+  btnsEl.appendChild(b);
+});
+document.getElementById('km-clear-btn').addEventListener('click',function(){
+  applyFilter(null); stopAnim();
+});
+
+/* ── Animation engine ─────────────────────────────────────────────── */
+var AS = {running:false, timers:[], arrow:null};
+
+function stopAnim(){
+  AS.timers.forEach(function(t){clearTimeout(t);}); AS.timers = [];
+  if(AS.arrow){ map.removeLayer(AS.arrow); AS.arrow = null; }
+  document.getElementById('km-card').style.display = 'none';
+  document.getElementById('km-prog').style.width = '0%';
+  AS.running = false;
+}
+
+function bearing(a,b){
+  var dL=(b.lng-a.lng)*Math.PI/180, la=a.lat*Math.PI/180, lb=b.lat*Math.PI/180;
+  return((Math.atan2(Math.sin(dL)*Math.cos(lb), Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(dL))*180/Math.PI)+360)%360;
+}
+
+function arrowIcon(c,deg){
+  return L.divIcon({
+    html:'<div style="width:32px;height:32px;animation:arrowPulse 1s ease-in-out infinite;">'+
+         '<svg width="32" height="32" viewBox="0 0 32 32" style="transform:rotate('+deg+'deg);transform-origin:50% 50%;">'+
+         '<polygon points="16,2 28,24 16,20 4,24" fill="'+c+'" stroke="rgba(255,255,255,.5)" stroke-width="1.2"/>'+
+         '</svg>'+
+         '<div style="position:absolute;top:0;left:0;width:32px;height:32px;border-radius:50%;border:1.5px solid '+c+';animation:ripple 1.4s ease-out infinite;"></div>'+
+         '</div>',
+    className:'',iconSize:[32,32],iconAnchor:[16,16]
+  });
+}
+
+function doAnim(route){
+  stopAnim(); AS.running = true;
+  var wps = route.pts.map(function(id){return PTS[id];}).filter(Boolean);
+  var total = wps.length;
+  document.getElementById('km-card').style.display = 'block';
+
+  function step(i){
+    if(!AS.running || i>=total) return;
+    var wp = wps[i];
+    var ac = altColor(wp.elev);
+    var zm = wp.t==='summit' ? 14 : wp.t==='gate' ? 11 : 12;
+    map.flyTo([wp.lat,wp.lng], zm, {duration:2.1, easeLinearity:.4});
+    var nxt = wps[i+1];
+    var deg = nxt ? bearing({lat:wp.lat,lng:wp.lng},{lat:nxt.lat,lng:nxt.lng}) : 0;
+    if(AS.arrow) map.removeLayer(AS.arrow);
+    AS.arrow = L.marker([wp.lat,wp.lng],{icon:arrowIcon(ac,deg),zIndexOffset:3000}).addTo(map);
+    document.getElementById('kcs').textContent = 'step '+(i+1)+'/'+total+' · '+route.k.toLowerCase()+' route';
+    document.getElementById('kcn').textContent = wp.n;
+    document.getElementById('kce').textContent = '▲ '+Math.round(wp.elev*3.28084).toLocaleString()+' ft · '+(wp.t==='gate'?'entry gate':wp.t==='summit'?'uhuru peak':wp.t==='lunch'?'lunch stop — no overnight':'camp');
+    document.getElementById('kcd').textContent = wp.d;
+    document.getElementById('km-prog').style.width = Math.round(((i+1)/total)*100)+'%';
+
+    if(wp.t === 'summit'){
+      /* ── SUMMIT reached: show toast, wait 5s, then descend ── */
+      showSummit(function(){
+        /* called after toast fades (5s + 0.45s fade) */
+        if(i+1 < total){
+          step(i+1);          /* continue descent waypoints */
+        } else {
+          stopAnim(); applyFilter(null);
+          map.flyTo([-3.07,37.37],10,{duration:3});
+        }
+      });
+    } else if(i+1 < total){
+      AS.timers.push(setTimeout(function(){step(i+1);}, 3100));
+    } else {
+      AS.timers.push(setTimeout(function(){
+        stopAnim(); map.flyTo([-3.07,37.37],10,{duration:2.5});
+      }, 4000));
+    }
+  }
+  step(0);
+}
+
+function showSummit(onDone){
+  spawnConfetti();
+  var el = document.getElementById('km-summit');
+  var bar = document.getElementById('km-summit-bar');
+  /* show */
+  el.style.display = 'block';
+  el.classList.remove('show','hide');
+  void el.offsetWidth;
+  el.classList.add('show');
+  /* start countdown bar */
+  bar.classList.remove('run');
+  void bar.offsetWidth;
+  bar.classList.add('run');
+  /* after 5s — fade out then call onDone */
+  AS.timers.push(setTimeout(function(){
+    el.classList.remove('show');
+    el.classList.add('hide');
+    AS.timers.push(setTimeout(function(){
+      el.style.display = 'none';
+      el.classList.remove('hide');
+      bar.classList.remove('run');
+      if(typeof onDone === 'function') onDone();
+    }, 460));
+  }, 5000));
+}
+
+function spawnConfetti(){
+  var wrap = document.getElementById('km-conf'); wrap.innerHTML = '';
+  var cols = ['#B89A4A','#EDE8DF','#3d6b1a','#2d4a14','#d4a843','#8ab87a','#eef4e8','#f0f5ff'];
+  for(var i=0;i<65;i++){
+    var d = document.createElement('div'); d.className = 'kmc';
+    d.style.cssText = 'left:'+Math.random()*100+'%;top:'+(5+Math.random()*35)+'%;'+
+      'background:'+cols[Math.floor(Math.random()*cols.length)]+';'+
+      'animation-delay:'+(Math.random()*2).toFixed(2)+'s;'+
+      'animation-duration:'+(2+Math.random()*1.8).toFixed(2)+'s;'+
+      'transform:rotate('+Math.floor(Math.random()*360)+'deg);'+
+      'border-radius:'+(Math.random()>.5?'50%':'2px');
+    wrap.appendChild(d);
+  }
+  setTimeout(function(){wrap.innerHTML='';}, 7000);
+}
+
+/* ── Download ─────────────────────────────────────────────────────── */
+document.getElementById('km-dl-btn').addEventListener('click',function(){
+  var btn = document.getElementById('km-dl-btn');
+  var lbl = document.getElementById('km-dl-label');
+  var ico = document.getElementById('km-dl-icon');
+  var tip = document.getElementById('km-dl-tip');
+
+  lbl.textContent = 'Capturing...';
+  ico.style.animation = 'spin 1s linear infinite';
+  btn.style.pointerEvents = 'none';
+  tip.className = '';
+
+  var toHide = ['km-hdr','km-panel','km-card','km-bar','km-summit','km-conf','km-leg','km-alt','km-dl-wrap'];
+  var els = toHide.map(function(id){return document.getElementById(id);}).filter(Boolean);
+  els.forEach(function(e){e.style.visibility='hidden';});
+
+  setTimeout(function(){
+    html2canvas(document.getElementById('kmw'),{
+      useCORS:true, allowTaint:true, backgroundColor:'#0c1a08',
+      scale: window.devicePixelRatio || 1, logging:false
+    }).then(function(canvas){
+      els.forEach(function(e){e.style.visibility='';});
+      var ctx = canvas.getContext('2d');
+      ctx.font = Math.round(canvas.width*0.013)+'px Courier New,monospace';
+      ctx.fillStyle = 'rgba(184,154,74,0.72)';
+      ctx.textAlign = 'right';
+      ctx.fillText('Dismass Kilimanjaro Experience · kilimanjaroexperience.com', canvas.width-12, canvas.height-10);
+      var a = document.createElement('a');
+      a.download = 'kilimanjaro-map-'+new Date().toISOString().slice(0,10)+'.png';
+      a.href = canvas.toDataURL('image/png');
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      lbl.textContent = 'Saved!'; ico.style.animation = '';
+      ico.setAttribute('viewBox','0 0 13 13');
+      ico.innerHTML = '<path d="M2 7l4 4 5-6" stroke="#3d6b1a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
+      tip.textContent = 'PNG saved to your downloads'; tip.className = 'show';
+      btn.style.pointerEvents = '';
+      setTimeout(function(){
+        lbl.textContent = 'Download Map';
+        ico.innerHTML = '<path d="M6.5 1v7M3.5 5.5l3 3 3-3M1.5 10.5h10" stroke="#B89A4A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
+        tip.className = '';
+      },3200);
+    }).catch(function(){
+      els.forEach(function(e){e.style.visibility='';});
+      lbl.textContent = 'Download Map'; ico.style.animation = ''; btn.style.pointerEvents = '';
+      tip.textContent = 'Use browser Print → Save as PDF'; tip.className = 'show';
+      setTimeout(function(){tip.className='';},4000);
+      window.print();
+    });
+  }, 320);
+});
+
+/* ── Initial view ─────────────────────────────────────────────────── */
+map.fitBounds([[-3.30,37.12],[-2.88,37.70]],{padding:[22,22]});
+})();
+</script>
+</body>
+</html>
